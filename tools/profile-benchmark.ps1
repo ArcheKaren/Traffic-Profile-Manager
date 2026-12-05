@@ -31,6 +31,7 @@ $stateRoot = Join-Path $appRoot "state"
 $benchmarkHostList = Join-Path $stateRoot "benchmark-domains.txt"
 $script:controller = $null
 $script:managedMappingsInstalled = $false
+$script:benchmarkSessionId=$null; $script:benchmarkWatcher=$null; $script:benchmarkRuntime=$null; $script:benchmarkShutdownFailed=$false
 
 Import-Module (
     Join-Path $appRoot `
@@ -84,82 +85,8 @@ function Read-Targets {
     return $items.ToArray()
 }
 
-function Stop-ActiveProfile {
-    if (-not $script:controller) { return }
-    & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File `
-        (Join-Path $appRoot "zapretctl.ps1") stop *> $null
-    if ($script:controller -and -not $script:controller.HasExited) {
-        [void]$script:controller.WaitForExit(3000)
-        if (-not $script:controller.HasExited) {
-            Stop-Process -Id $script:controller.Id -Force -ErrorAction SilentlyContinue
-        }
-    }
-    $script:controller = $null
-    Start-Sleep -Milliseconds 400
-}
-
-function Start-Profile([string]$ProfileId) {
-    Stop-ActiveProfile
-    $startInfo = New-TpmProcessStartInfo `
-        -FilePath "powershell.exe" `
-        -ArgumentList @(
-            "-NoLogo",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-            (Join-Path $appRoot "zapretctl.ps1"),
-            "foreground",
-            $ProfileId
-        ) `
-        -WorkingDirectory $appRoot `
-        -CreateNoWindow
-    $script:controller = [Diagnostics.Process]::Start($startInfo)
-
-    $pidPath = Join-Path $stateRoot "winws2.windows.pid"
-    $deadline = [DateTime]::UtcNow.AddSeconds(
-        [Math]::Max(15, $StartupSeconds + 10)
-    )
-    do {
-        if ($script:controller.HasExited) {
-            throw "Profile $ProfileId stopped during startup."
-        }
-        if (Test-Path -LiteralPath $pidPath) {
-            $runtimePid = 0
-            if (
-                [int]::TryParse(
-                    (Get-Content -Raw -LiteralPath $pidPath).Trim(),
-                    [ref]$runtimePid
-            ) -and
-                (Get-Process -Id $runtimePid -ErrorAction SilentlyContinue)
-            ) {
-                $mappingDeadline = [DateTime]::UtcNow.AddSeconds(45)
-                $mappingReadyPath = Join-Path $stateRoot "mapping-ready-$runtimePid.flag"
-                do {
-                    $mappingReady = Test-Path -LiteralPath $mappingReadyPath -PathType Leaf
-                    if ($mappingReady) { break }
-                    if ($script:controller.HasExited) {
-                        throw "Profile $ProfileId stopped while preparing mappings."
-                    }
-                    Start-Sleep -Milliseconds 250
-                } while ([DateTime]::UtcNow -lt $mappingDeadline)
-                if (-not $mappingReady) {
-                    try {
-                        & (Join-Path $appRoot "tools\manage-network-mappings.ps1") refresh `
-                            *>$null
-                    } catch {
-                        # Endpoint checks must still run when an optional mapping
-                        # refresh cannot reach one of its probe addresses.
-                    }
-                }
-                Start-Sleep -Seconds $StartupSeconds
-                return
-            }
-        }
-        Start-Sleep -Milliseconds 200
-    } while ([DateTime]::UtcNow -lt $deadline)
-    throw "Profile $ProfileId did not become ready."
-}
+. (Join-Path $PSScriptRoot 'benchmark-session.ps1')
+. (Join-Path $PSScriptRoot 'benchmark-runtime.ps1')
 
 function Get-CurlArgumentList($Target) {
     return @(
@@ -279,7 +206,7 @@ function Update-CertificateChainCache([string]$HostName) {
     }
 }
 
-function Invoke-TargetChecks($Targets) {
+function Invoke-TargetChecks($Targets, [string]$ProfileLabel = '', [int]$Round = 1) {
     $pending = New-Object "Collections.Generic.List[object]"
     try {
     foreach ($target in $Targets) {
@@ -292,7 +219,18 @@ function Invoke-TargetChecks($Targets) {
         })
     }
 
+    $targetIndex = 0
     foreach ($item in $pending) {
+        $targetIndex++
+        if ($ProfileLabel) {
+            $roundStatus = Get-TpmText 'Profile {0} | round {1}' @($ProfileLabel, $Round)
+            $targetStatus = Get-TpmText 'Target {0}/{1}: {2}' @($targetIndex, $pending.Count, $item.Target.Name)
+            Write-Progress -Id 1 -ParentId 0 `
+                -Activity (Get-TpmText 'HTTP endpoint checks') `
+                -Status $roundStatus `
+                -CurrentOperation $targetStatus `
+                -PercentComplete (100 * $targetIndex / $pending.Count)
+        }
         $remaining = [Math]::Max(
             0,
             [int](
@@ -331,12 +269,13 @@ function Invoke-TargetChecks($Targets) {
                 $detail = "$detail | $($chainResult.Summary)"
             }
         }
+        $status = Get-TpmBenchmarkCheckStatus $exitCode $code
         [pscustomobject]@{
             Target = $item.Target.Name
             Url = $item.Target.Url
-            Success = $success
-            Healthy = $healthy
-            HttpCode = if ($code) { $code } else { "000" }
+            Success = $status.Success
+            Healthy = $status.Healthy
+            HttpCode = $status.HttpCode
             ExitCode = $exitCode
             Detail = $detail
         }

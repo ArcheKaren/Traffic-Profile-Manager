@@ -1,3 +1,6 @@
+[CmdletBinding()]
+param([switch]$NoReport)
+
 $ErrorActionPreference = "Stop"
 $appRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) "modules\TrafficProfileManager.Console\TrafficProfileManager.Console.psd1") -ErrorAction Stop
@@ -8,19 +11,20 @@ Import-Module (
         "modules\TrafficProfileManager.Profile\TrafficProfileManager.Profile.psd1"
 ) -ErrorAction Stop
 $profiles = @(Get-TrafficProfiles $appRoot -IncludeInvalid)
-$stateRoot = Join-Path $appRoot "state"
-New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
-$validationPath = Join-Path $stateRoot "last-validation.txt"
+
+function Save-ValidationReport([string[]]$Lines) {
+    if ($NoReport) { return }
+    $stateRoot = Join-Path $appRoot "state"
+    New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
+    [IO.File]::WriteAllLines((Join-Path $stateRoot "last-validation.txt"), $Lines)
+}
 
 $failed = 0
 $results = New-Object "Collections.Generic.List[string]"
 if ($profiles.Count -eq 0) {
     Write-TpmUi "No profile files were found." -ForegroundColor Red
     $results.Add("No profile files were found.")
-    [IO.File]::WriteAllLines(
-        $validationPath,
-        $results.ToArray()
-    )
+    Save-ValidationReport $results.ToArray()
     exit 1
 }
 foreach ($profile in $profiles) {
@@ -60,10 +64,10 @@ Write-TpmUi ""
 if ($failed) {
     Write-TpmUi "$failed profile(s) failed validation." -ForegroundColor Red
     $results.Add("$failed profile(s) failed validation.")
-    [IO.File]::WriteAllLines($validationPath, $results.ToArray())
+    Save-ValidationReport $results.ToArray()
     exit 1
 }
 Write-TpmUi "All profiles passed validation." -ForegroundColor Green
 $results.Add("All profiles passed validation.")
-[IO.File]::WriteAllLines($validationPath, $results.ToArray())
+Save-ValidationReport $results.ToArray()
 exit 0

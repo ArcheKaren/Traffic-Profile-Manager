@@ -79,6 +79,8 @@ function Start-ZapretForeground([string]$ProfileName) {
     $watcherStarted = $false
     $watcherProcess = $null
     $mappingAttempted = $false
+    $benchmarkOwnsMappings = $env:TRAFFIC_PROFILE_BENCHMARK_LIST -and $env:TRAFFIC_PROFILE_BENCHMARK_SESSION
+    $stopPath = if ($benchmarkOwnsMappings -and $env:TRAFFIC_PROFILE_BENCHMARK_LAUNCH -match '^[a-fA-F0-9]{32}$') { Get-AppPath "state\foreground-stop-$PID-$($env:TRAFFIC_PROFILE_BENCHMARK_LAUNCH).flag" } else { $null }
     try {
         $process = Start-Process -FilePath $executable -ArgumentList $quotedArguments `
             -WorkingDirectory (Split-Path -Parent $executable) -NoNewWindow -PassThru `
@@ -91,7 +93,7 @@ function Start-ZapretForeground([string]$ProfileName) {
             Remove-Item -LiteralPath $mappingReadyPath -Force
         }
         Write-AtomicText $windowsPidPath ([string]$process.Id)
-        Write-ProcessIdentity $process $executable $ProfileName $launchSnapshot
+        Write-ProcessIdentity $process $executable $ProfileName $launchSnapshot $outputLog $errorLog
 
         $watcherPath = Get-AppPath "tools\watch-foreground.ps1"
         $watcherArguments = New-Object "Collections.Generic.List[string]"
@@ -117,18 +119,22 @@ function Start-ZapretForeground([string]$ProfileName) {
         )) {
             $watcherArguments.Add($argument)
         }
-        $watcherArguments.Add("-CleanupMappings")
+        if (-not $benchmarkOwnsMappings) { $watcherArguments.Add("-CleanupMappings") }
         $watcherInfo = New-TpmProcessStartInfo `
             -FilePath "powershell.exe" `
             -ArgumentList $watcherArguments.ToArray() `
             -CreateNoWindow
         $watcherProcess = [Diagnostics.Process]::Start($watcherInfo)
         $watcherStarted = $true
+        [void]$watcherProcess.Handle
+        Write-ProcessIdentity $process $executable $ProfileName $null $outputLog $errorLog $watcherProcess
 
         try {
-            $mappingAttempted = $true
-            $mappingOutput = @(& (Get-AppPath "tools\manage-network-mappings.ps1") refresh)
-            $mappingNotice = $mappingOutput -join ' '
+            if (-not $benchmarkOwnsMappings) {
+                $mappingAttempted = $true
+                $mappingOutput = @(& (Get-AppPath "tools\manage-network-mappings.ps1") refresh)
+                $mappingNotice = $mappingOutput -join ' '
+            }
         } catch {
             $mappingFailed = $true
             $mappingNotice = 'Secure mappings could not be refreshed: ' + $_.Exception.Message
@@ -139,7 +145,15 @@ function Start-ZapretForeground([string]$ProfileName) {
         $process.Refresh()
         $state = if ($process.HasExited) { if ($process.ExitCode) { 'Failed' } else { 'Stopped' } } else { 'Running' }
         Show-TpmProfileSession -ProfileId $ProfileName -LogPath $outputLog -ErrorPath $errorLog -State $state -MappingNotice $mappingNotice -MappingFailed:$mappingFailed
-        $process.WaitForExit()
+        if ($stopPath) {
+            while (-not $process.WaitForExit(200)) {
+                if (Test-Path -LiteralPath $stopPath -PathType Leaf) {
+                    $process.Kill()
+                    if (-not $process.WaitForExit(5000)) { throw 'The requested foreground runtime stop was not confirmed.' }
+                    break
+                }
+            }
+        } else { $process.WaitForExit() }
         if ($process.ExitCode -ne 0) {
             Show-TpmProfileSession -ProfileId $ProfileName -LogPath $outputLog -ErrorPath $errorLog -State Failed -MappingNotice $(if ($mappingFailed) { $mappingNotice } else { '' }) -MappingFailed:$mappingFailed
             Write-TpmStatus 'State' ('Exit code: ' + $process.ExitCode) Error
@@ -150,8 +164,9 @@ function Start-ZapretForeground([string]$ProfileName) {
     } finally {
         if ($process -and -not $process.HasExited) {
             Stop-Process -InputObject $process -Force -ErrorAction SilentlyContinue
-            [void]$process.WaitForExit(5000)
+            if (-not $process.WaitForExit(5000)) { throw 'The foreground runtime did not stop; its state has been preserved.' }
         }
+        if ($stopPath -and (Test-Path -LiteralPath $stopPath -PathType Leaf)) { Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue }
         if ($mappingReadyPath -and (Test-Path -LiteralPath $mappingReadyPath)) {
             Remove-Item `
                 -LiteralPath $mappingReadyPath `
@@ -159,10 +174,13 @@ function Start-ZapretForeground([string]$ProfileName) {
                 -ErrorAction SilentlyContinue
         }
         if ($watcherStarted -and $watcherProcess) {
-            [void]$watcherProcess.WaitForExit(5000)
+            if (-not $watcherProcess.WaitForExit(5000)) {
+                $watcherProcess.Kill()
+                if (-not $watcherProcess.WaitForExit(5000)) { throw 'The foreground watcher did not stop; its state has been preserved.' }
+            }
         }
         try {
-            if ($mappingAttempted -or $watcherStarted) {
+            if (-not $benchmarkOwnsMappings -and ($mappingAttempted -or $watcherStarted)) {
                 & (Get-AppPath "tools\manage-network-mappings.ps1") cleanup *> $null
             }
         } catch {
@@ -170,12 +188,6 @@ function Start-ZapretForeground([string]$ProfileName) {
                 "Temporary network mappings could not be cleaned: " +
                 $_.Exception.Message
             )
-        }
-        if ($watcherProcess -and -not $watcherProcess.HasExited) {
-            Stop-Process `
-                -Id $watcherProcess.Id `
-                -Force `
-                -ErrorAction SilentlyContinue
         }
         try {
             if ($process -and (Test-Path -LiteralPath $windowsPidPath)) {
@@ -291,17 +303,21 @@ function Stop-Zapret {
         Write-TpmUi "winws2 is not running."
         return
     }
-    Stop-Process -Id $running -Force
-    Start-Sleep -Milliseconds 300
+    $process = Get-Process -Id $running -ErrorAction Stop
+    [void]$process.Handle
+    $processStartTicks = $process.StartTime.ToUniversalTime().Ticks
+    if ((Get-RunningPid) -ne $running) { throw 'The runtime changed before it could be stopped.' }
+    $process.Kill()
+    if (-not $process.WaitForExit(5000)) { throw 'The runtime did not stop; its state has been preserved.' }
     foreach ($pidPath in @(
         (Get-AppPath "state\winws2.pid"),
-        (Get-AppPath "state\winws2.windows.pid"),
-        (Get-AppPath "state\winws2.identity.json")
+        (Get-AppPath "state\winws2.windows.pid")
     )) {
         if (Test-Path -LiteralPath $pidPath) {
             Remove-Item -LiteralPath $pidPath -Force
         }
     }
+    Remove-ProcessIdentity $running $processStartTicks
     Write-TpmUi "winws2 stopped."
 }
 

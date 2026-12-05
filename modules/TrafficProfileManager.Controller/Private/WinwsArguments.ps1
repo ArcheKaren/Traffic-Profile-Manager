@@ -97,6 +97,7 @@ function Add-ProfileArguments(
         Get-EnabledGameFilterListPaths $script:AppRoot "ip-exclude"
     )
     $config = Get-Config
+    $ruleSuffix = if ($TargetKind -eq "unfiltered") { "all" } else { $TargetKind }
 
     foreach ($rule in $Profile.rules) {
         $scope = if ($rule.PSObject.Properties.Name -contains "scope") {
@@ -110,7 +111,7 @@ function Add-ProfileArguments(
             $scope -in @("first", "all")
         ) { continue }
 
-        $profileName = "$($rule.name)-$TargetKind"
+        $profileName = "$($rule.name)-$ruleSuffix"
         if ($IsFirst.Value) {
             $Result.Add("--name=$profileName")
             $IsFirst.Value = $false
@@ -386,20 +387,7 @@ function Build-WinwsArguments([bool]$DryRun, [string]$ProfileName = "") {
         $ipCount -eq 0 -and
         $config.allowAllWithoutTargets
     ) {
-        foreach ($rule in $profile.rules) {
-            if ($first) {
-                $result.Add("--name=$($rule.name)-all")
-                $first = $false
-            } else {
-                $result.Add("--new=$($rule.name)-all")
-            }
-            foreach ($argument in $rule.match) {
-                $result.Add([string]$argument)
-            }
-            foreach ($argument in $rule.actions) {
-                $result.Add([string]$argument)
-            }
-        }
+        Add-ProfileArguments $result $profile "unfiltered" ([ref]$first)
     }
     Add-GameTransportArguments $result $gameTransports ([ref]$first)
     return $result.ToArray()

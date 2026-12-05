@@ -365,11 +365,14 @@ $releaseFiles = @(
     "12 - Base (Full multiple positions).bat"
     "13 - Base (Timestamp overlap).bat"
     "14 - Base (Mixed aggressive).bat"
+    "15 - Base (TLS exception + Fake TLS MD5).bat"
 )
 $releaseToolFiles = @(
     'workflows.ps1'
     'benchmark-library.ps1'
     'benchmark-run.ps1'
+    'benchmark-runtime.ps1'
+    'benchmark-session.ps1'
     'service-configuration.ps1'
     'run-setup.bat'
     'maintenance.ps1'
@@ -540,6 +543,12 @@ try {
         }
         if ($LASTEXITCODE -ne 0) {
             throw "Release validation failed."
+        }
+        if (-not $SkipRuntimeProvenanceCheck) {
+            & (Join-Path $staging "tools\validate-profiles.ps1") -NoReport
+            if ($LASTEXITCODE -ne 0) {
+                throw "A packaged profile failed winws2 dry-run validation."
+            }
         }
     }
     foreach ($relativePath in $runtimeCreatedUserLists) {

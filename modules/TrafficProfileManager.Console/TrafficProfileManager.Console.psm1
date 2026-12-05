@@ -126,23 +126,24 @@ function Clear-TpmScreen {
 }
 
 function Show-TpmHeader {
-    param([string]$Title = 'Traffic Profile Manager', [string]$Subtitle = '', [switch]$Clear, [switch]$Compact)
+    param([string]$Title = 'Traffic Profile Manager', [string]$Subtitle = '', [switch]$Clear)
     if ($Clear) { Clear-TpmScreen }
     $width = 72
     try { if (-not [Console]::IsOutputRedirected) { $width = [Math]::Max(40,[Math]::Min(76,[Console]::WindowWidth-2)) } } catch {}
-    if ($Compact) {
-        Write-TpmUi '  TRAFFIC PROFILE MANAGER' -Tone Title
-        if ($Subtitle) { Write-TpmUi ('  ' + $Subtitle) -Tone Muted }
-        Write-TpmUi ('  ' + ('-' * ($width-2))) -Tone Muted
-        return
-    }
-    Write-TpmUi ''
-    Write-TpmUi ('  ' + ('=' * ($width-2))) -Tone Muted
     Write-TpmUi '  TRAFFIC PROFILE MANAGER' -Tone Title
     if ($Title -ne 'Traffic Profile Manager') { Write-TpmUi ('  ' + (Get-TpmText $Title)) -Tone Info }
     if ($Subtitle) { Write-TpmUi ('  ' + $Subtitle) -Tone Muted }
     Write-TpmUi ('  ' + ('-' * ($width-2))) -Tone Muted
-    Write-TpmUi ''
+}
+
+function Write-TpmMenuItem {
+    param([string]$Key, [string]$Label, [switch]$Navigation)
+    if ($Navigation) {
+        Write-TpmUi ('[{0}] {1}' -f $Key, (Get-TpmText $Label)) -Tone Muted
+        return
+    }
+    Write-TpmUi ('[{0,2}] ' -f $Key) -Tone Title -NoNewline
+    Write-TpmUi $Label -Tone Info
 }
 
 function Write-TpmStatus {
@@ -202,4 +203,4 @@ function Write-TpmProfileLogTail([string[]]$Paths) {
     }
 }
 
-Export-ModuleMember -Function @('Set-TpmUiRoot','Get-TpmLanguage','Set-TpmLanguage','Get-TpmText','Write-TpmUi','Read-TpmUi','Clear-TpmScreen','Show-TpmHeader','Write-TpmStatus','Show-TpmProfileSession','Write-TpmProfileLogTail')
+Export-ModuleMember -Function @('Set-TpmUiRoot','Get-TpmLanguage','Set-TpmLanguage','Get-TpmText','Write-TpmUi','Read-TpmUi','Clear-TpmScreen','Show-TpmHeader','Write-TpmMenuItem','Write-TpmStatus','Show-TpmProfileSession','Write-TpmProfileLogTail')

@@ -57,10 +57,10 @@ function Select-TrafficProfile {
     for ($index = 0; $index -lt $profiles.Count; $index++) {
         $profile = $profiles[$index]
         $suffix = if ($profile.Valid) { "" } else { " [INVALID]" }
-        Write-TpmUi ("[{0}] {1}{2}" -f ($index + 1), $profile.DisplayName, $suffix)
+        Write-TpmMenuItem ($index + 1) ($profile.DisplayName + $suffix)
         Write-TpmUi "    $($profile.Id)" -ForegroundColor DarkGray
     }
-    Write-TpmUi "[0] Cancel"
+    Write-TpmMenuItem 0 'Cancel' -Navigation
     Write-TpmUi ""
 
     $choiceText = Read-TpmUi "Select a profile"

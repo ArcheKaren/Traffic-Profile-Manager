@@ -27,22 +27,24 @@
 
 ---
 
-Traffic Profile Manager is a portable console manager for zapret2 on Windows:
-14 ready-to-use profiles, automated comparison on your connection, game filters
-and Windows service controls. No VPN and no telemetry.
+Traffic Profile Manager is a portable console manager for zapret2 on Windows.
+It runs built-in and custom profiles, compares them on your connection and
+manages game filters and the Windows service. JSON stores the strategies and
+BAT launchers start the built-in profiles. No VPN and no telemetry.
 
 Compare profiles against the endpoints you choose, inspect the results and
 select a profile. Customize domains, IP ranges and exclusions; run a profile
 in a visible window or install it as an automatic service. Results describe
 endpoint reachability during that particular run and depend on your connection.
 
+Version 1.4.0 includes 15 profiles, YouTube playback checks in the profile
+comparison and `winws2` v1.0.8. [Changelog](CHANGELOG.md).
+
 ## 🎬 See the workflow
 
-![Manager, profile selection, argument validation and a saved comparison](media/manager-demo.gif)
+![Manager menu, game filters, Base session, status, domain packs and named setups](media/manager-demo.gif)
 
-A 25-second walkthrough using actual program output. The comparison is a saved
-local run from 28 July 2026, not a prediction for your connection.
-[Demo provenance](media/README.md).
+[About the demo](media/README.md).
 
 ## 🚀 Quick start
 
@@ -53,7 +55,8 @@ local run from 28 July 2026, not a prediction for your connection.
 5. Keep the profile window open. Close it or press `Ctrl+C` to stop the profile
    and clean up its temporary mappings.
 
-Run one profile at a time. Stop the automatic service before using visible mode.
+Run one profile at a time. To switch from the automatic service to visible
+mode, choose **Remove the automatic service** in the manager.
 The interface defaults to English; **Manager → Language** switches between
 English and Russian and remembers your choice.
 
@@ -61,9 +64,9 @@ English and Russian and remembers your choice.
 
 | Task | Where to start |
 | --- | --- |
-| Compare profiles on your connection | **Test and compare profiles**; baseline, quick/full modes, repeated checks and TXT/CSV reports |
+| Compare profiles on your connection | **Test and compare profiles**. The baseline, quick/full modes and YouTube playback probe produce TXT, CSV and JSON reports. |
 | Adjust domains, IP/CIDR ranges and exclusions | **Edit custom target lists** and **Edit custom exclusion lists** |
-| Create or edit a strategy | **Create a custom profile** offers a step-by-step constructor and the existing JSON editor; new profiles pass `--dry-run` |
+| Create or edit a strategy | **Create a custom profile** offers a step-by-step constructor with `--dry-run`, or a copy you can edit as JSON. |
 | Save and switch complete setups | **Named setups and application**; editable JSON/TXT and `tools\run-setup.bat <id>` |
 | Inspect pending settings or apply them to a service | **Show status** or **Named setups and application** |
 | Configure games and domain groups | **Game filters** and **Domain packs** |
@@ -71,7 +74,9 @@ English and Russian and remembers your choice.
 | Inspect application connectivity | **Application diagnostics** |
 | Back up settings or apply an update | **Backup and restore** and **Update and rollback** |
 
-Requires x64 Windows 10/11, Windows PowerShell 5.1 or newer, and system `curl.exe`.
+Requires x64 Windows 10/11, Windows PowerShell 5.1 for BAT and CMD launchers,
+and system `curl.exe` for HTTP comparisons. The playback probe uses an
+installed copy of Microsoft Edge or Google Chrome.
 The release ZIP includes the runtime. Source checkouts require the pinned
 upstream runtime described in [the build guide](CONTRIBUTING.md#проверки-и-сборка).
 The application uses BAT, CMD and PowerShell entry points.
@@ -83,8 +88,9 @@ reference profile, domain-pack and game-filter IDs, transport settings and their
 own TXT target/exclusion lists. Language and runtime location remain independent.
 Switch with stopped profiles; applying settings to an installed service validates
 the candidate and restores the previous configuration if activation fails.
-Comparison settings are editable in `config/benchmark.json`. HTTP reachability
-does not establish game latency or voice/UDP health. [Detailed workflow](SETUPS.md).
+Comparison settings are editable in `config/benchmark.json`. The score uses the
+best round for each profile. The YouTube probe uses Edge or Chrome and checks
+that the video advances at least two seconds. [Detailed workflow](SETUPS.md).
 
 ## 🔐 Administrator access and download verification
 

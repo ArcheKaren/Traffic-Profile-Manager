@@ -24,9 +24,9 @@ function Select-Setup {
     $setups = @(Get-TpmSetups $appRoot)
     for ($i=0; $i -lt $setups.Count; $i++) {
         $mark=if($setups[$i].lastSelected){' *'}else{''}
-        Write-TpmUi ('[{0}] {1} ({2}){3}' -f ($i+1),(Get-TpmText $setups[$i].displayName),$setups[$i].id,$mark)
+        Write-TpmMenuItem ($i+1) ('{0} ({1}){2}' -f (Get-TpmText $setups[$i].displayName),$setups[$i].id,$mark)
     }
-    Write-TpmUi '[0] Back'
+    Write-TpmMenuItem 0 'Back' -Navigation
     $answer = Read-TpmUi 'Select a setup'; $number = 0
     if ([int]::TryParse($answer,[ref]$number) -and $number -ge 1 -and $number -le $setups.Count) { return $setups[$number-1] }
     return $null
@@ -45,8 +45,8 @@ function Show-ConfigurationChanges {
 }
 function Select-BuilderProfile([object[]]$Profiles, [string]$Prompt, [switch]$AllowBase) {
     Write-TpmUi $Prompt -Tone Title
-    for ($i=0; $i -lt $Profiles.Count; $i++) { Write-TpmUi ('[{0}] {1}' -f ($i+1),$Profiles[$i].DisplayName) }
-    if ($AllowBase) { Write-TpmUi '[0] Keep the base strategy' } else { Write-TpmUi '[0] Cancel' }
+    for ($i=0; $i -lt $Profiles.Count; $i++) { Write-TpmMenuItem ($i+1) $Profiles[$i].DisplayName }
+    Write-TpmMenuItem 0 $(if ($AllowBase) { 'Keep the base strategy' } else { 'Cancel' }) -Navigation
     $answer = Read-TpmUi 'Select a profile'; $number=0
     if ([int]::TryParse($answer,[ref]$number) -and $number -ge 1 -and $number -le $Profiles.Count) { return $Profiles[$number-1].Id }
     return ''
@@ -83,14 +83,14 @@ function Show-SetupMenu {
     Initialize-TpmSetups $appRoot
     while ($true) {
         Show-TpmHeader -Title 'Named setups and application' -Clear
-        Write-TpmUi '[1] Save current settings as a new setup'
-        Write-TpmUi '[2] Preview and select a setup'
-        Write-TpmUi '[3] Save current settings to an existing setup'
-        Write-TpmUi '[4] Edit setup JSON'
-        Write-TpmUi '[5] Edit setup lists'
-        Write-TpmUi '[6] Show pending changes'
-        Write-TpmUi '[7] Apply configuration to the installed service'
-        Write-TpmUi '[0] Back'
+        Write-TpmMenuItem 1 'Save current settings as a new setup'
+        Write-TpmMenuItem 2 'Preview and select a setup'
+        Write-TpmMenuItem 3 'Save current settings to an existing setup'
+        Write-TpmMenuItem 4 'Edit setup JSON'
+        Write-TpmMenuItem 5 'Edit setup lists'
+        Write-TpmMenuItem 6 'Show pending changes'
+        Write-TpmMenuItem 7 'Apply configuration to the installed service'
+        Write-TpmMenuItem 0 'Back' -Navigation
         $choice = Read-TpmUi 'Select an option'
         if ($choice -eq '0') { return }
         Show-TpmHeader -Title 'Named setups and application' -Clear
@@ -112,7 +112,8 @@ function Show-SetupMenu {
                     Start-Process -FilePath notepad.exe -ArgumentList @('"'+(Get-TpmSetupPath $appRoot $setup.id)+'"') -Wait
                 } else {
                     $names=@('user-domains.txt','user-domains-exclude.txt','user-ips.txt','user-ips-exclude.txt')
-                    for($i=0;$i -lt $names.Count;$i++){Write-TpmUi ('[{0}] {1}' -f ($i+1),$names[$i])}
+                    for($i=0;$i -lt $names.Count;$i++){Write-TpmMenuItem ($i+1) $names[$i]}
+                    Write-TpmMenuItem 0 'Back' -Navigation
                     $answer=Read-TpmUi 'Select a list'; $number=0
                     if([int]::TryParse($answer,[ref]$number) -and $number -ge 1 -and $number -le $names.Count){
                         $path=Join-Path (Split-Path -Parent (Get-TpmSetupPath $appRoot $setup.id)) $names[$number-1]

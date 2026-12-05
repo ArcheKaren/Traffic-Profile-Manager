@@ -46,6 +46,8 @@ $requiredPaths = @(
     'tools\workflows.ps1'
     'tools\benchmark-library.ps1'
     'tools\benchmark-run.ps1'
+    'tools\benchmark-runtime.ps1'
+    'tools\benchmark-session.ps1'
     'tools\service-configuration.ps1'
     'tools\run-setup.bat'
     'metadata\VERSION'

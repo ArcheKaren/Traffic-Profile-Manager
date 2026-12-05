@@ -46,7 +46,9 @@ function Get-MatchingProcess(
     $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
     if (-not $process) { return $null }
     try {
+        [void]$process.Handle
         if ($process.StartTime.ToUniversalTime().Ticks -ne $StartTicks) {
+            $process.Dispose()
             return $null
         }
         if (
@@ -54,17 +56,26 @@ function Get-MatchingProcess(
             [IO.Path]::GetFullPath($process.Path) -ine
                 [IO.Path]::GetFullPath($ExpectedPath)
         ) {
+            $process.Dispose()
             return $null
         }
         return $process
     } catch {
+        $process.Dispose()
         return $null
     }
 }
 
+function Test-MatchingProcess([int]$ProcessId, [int64]$StartTicks, [string]$ExpectedPath = '') {
+    $process = Get-MatchingProcess $ProcessId $StartTicks $ExpectedPath
+    if (-not $process) { return $false }
+    $process.Dispose()
+    return $true
+}
+
 while (
-    (Get-MatchingProcess $ControllerPid $ControllerStartTicks) -and
-    (Get-MatchingProcess $WinwsPid $WinwsStartTicks $WinwsPath)
+    (Test-MatchingProcess $ControllerPid $ControllerStartTicks) -and
+    (Test-MatchingProcess $WinwsPid $WinwsStartTicks $WinwsPath)
 ) {
     $mappingReady = -not $ReadyPath -or
         (Test-Path -LiteralPath $ReadyPath -PathType Leaf)
@@ -82,17 +93,16 @@ while (
     Start-Sleep -Milliseconds 250
 }
 
-if (
-    -not (Get-MatchingProcess $ControllerPid $ControllerStartTicks) -and
-    (Get-MatchingProcess $WinwsPid $WinwsStartTicks $WinwsPath)
-) {
-    Stop-Process -Id $WinwsPid -Force -ErrorAction SilentlyContinue
-    $winwsProcess = Get-MatchingProcess `
-        $WinwsPid `
-        $WinwsStartTicks `
-        $WinwsPath
+if (-not (Test-MatchingProcess $ControllerPid $ControllerStartTicks)) {
+    $winwsProcess = Get-MatchingProcess $WinwsPid $WinwsStartTicks $WinwsPath
     if ($winwsProcess) {
-        [void]$winwsProcess.WaitForExit(5000)
+        try {
+            $winwsProcess.Kill()
+            if (-not $winwsProcess.WaitForExit(5000)) { throw 'The foreground runtime has not stopped; cleanup was deferred.' }
+        } catch {
+            Write-Error $_ -ErrorAction Continue
+            exit 1
+        } finally { $winwsProcess.Dispose() }
     }
 }
 

@@ -61,8 +61,9 @@ function Get-MaintenanceHash([string]$Path) {
 }
 
 function Copy-MaintenanceFile([string]$Source, [string]$Destination) {
-    New-Item -ItemType Directory -Path (Split-Path -Parent $Destination) -Force | Out-Null
-    $temporary = "$Destination.$([Guid]::NewGuid().ToString('N')).tmp"
+    $directory = Split-Path -Parent $Destination
+    New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    $temporary = Join-Path $directory ".$([Guid]::NewGuid().ToString('N')).tmp"
     try {
         Copy-Item -LiteralPath $Source -Destination $temporary -Force
         Move-Item -LiteralPath $temporary -Destination $Destination -Force

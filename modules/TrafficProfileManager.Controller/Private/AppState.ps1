@@ -97,12 +97,26 @@ function Write-ProcessIdentity(
     [Diagnostics.Process]$Process,
     [string]$Executable,
     [string]$ProfileName = '',
-    [object]$LaunchSnapshot = $null
+    [object]$LaunchSnapshot = $null,
+    [string]$StdoutLog = '',
+    [string]$StderrLog = '',
+    [Diagnostics.Process]$WatcherProcess = $null
 ) {
     $identity = [ordered]@{
         pid = $Process.Id
         startTimeUtcTicks = $Process.StartTime.ToUniversalTime().Ticks
         executable = [IO.Path]::GetFullPath($Executable)
+        controllerPid = $PID
+        controllerStartTimeUtcTicks = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        profileId = $ProfileName
+        benchmarkSession = $env:TRAFFIC_PROFILE_BENCHMARK_SESSION
+        benchmarkLaunch = $env:TRAFFIC_PROFILE_BENCHMARK_LAUNCH
+    }
+    if ($StdoutLog) { $identity.stdoutLog = $StdoutLog }
+    if ($StderrLog) { $identity.stderrLog = $StderrLog }
+    if ($WatcherProcess) {
+        $identity.watcherPid = $WatcherProcess.Id
+        $identity.watcherStartTimeUtcTicks = $WatcherProcess.StartTime.ToUniversalTime().Ticks
     }
     Write-JsonFile (Get-AppPath "state\winws2.identity.json") $identity
     if ($LaunchSnapshot -and -not $env:TRAFFIC_PROFILE_BENCHMARK_LIST -and (Get-Command Save-TpmAppliedConfiguration -ErrorAction SilentlyContinue)) {

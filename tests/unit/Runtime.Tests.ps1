@@ -36,25 +36,39 @@ Describe "Runtime provenance audit" {
         $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
     }
 
-    It "restores all verified archive components to their declared source paths" {
+    It "restores all verified <ArchiveKind> components to their declared source paths" -TestCases @(
+        @{ ArchiveKind = 'upstream' }
+        @{ ArchiveKind = 'bootstrap' }
+    ) {
+        param($ArchiveKind)
+
         $moduleRoot = Join-Path $fixtureRoot "modules"
         New-Item -ItemType Directory -Path $moduleRoot | Out-Null
         Copy-Item -LiteralPath (Join-Path $projectRoot (
             "modules\TrafficProfileManager.Operations"
         )) -Destination $moduleRoot -Recurse
-        $archivePath = Join-Path $fixtureRoot "bootstrap.zip"
+        $archivePath = Join-Path $fixtureRoot "$ArchiveKind.zip"
         $zip = [IO.Compression.ZipFile]::Open($archivePath, "Create")
         try {
             foreach ($entry in $manifest.runtimeFiles.Values) {
+                $entryName = if ($ArchiveKind -eq 'bootstrap') {
+                    'TrafficProfileManager/runtime/' + $entry.releasePath.Replace('\', '/')
+                } else {
+                    $entry.archivePath = 'zapret2-release/bin/' + (Split-Path -Leaf $entry.path)
+                    $entry.archivePath
+                }
                 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                     $zip, (Join-Path $runtimeRoot $entry.releasePath),
-                    ("TrafficProfileManager/runtime/" + $entry.releasePath.Replace("\", "/"))
+                    $entryName
                 )
                 Remove-Item -LiteralPath (Join-Path $runtimeRoot $entry.path)
             }
         } finally { $zip.Dispose() }
-        $manifest.bootstrapRelease = @{
-            sha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
+        $verifiedHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
+        if ($ArchiveKind -eq 'bootstrap') {
+            $manifest.bootstrapRelease = @{ sha256 = $verifiedHash }
+        } else {
+            $manifest.archiveSha256 = $verifiedHash
         }
         $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
         & $restoreTool -ArchivePath $archivePath -RootPath $fixtureRoot
@@ -63,7 +77,7 @@ Describe "Runtime provenance audit" {
         # A changed ZIP is rejected before it can overwrite an installed component.
         [IO.File]::WriteAllBytes($archivePath, [byte[]]@(1, 2, 3, 4))
         { & $restoreTool -ArchivePath $archivePath -RootPath $fixtureRoot } |
-            Should -Throw "*Runtime provenance mismatch*bootstrap archive*"
+            Should -Throw "*Runtime provenance mismatch*$ArchiveKind archive*"
         { & $runtimeCheck -AppRoot $fixtureRoot } | Should -Not -Throw
     }
 

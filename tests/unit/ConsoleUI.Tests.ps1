@@ -44,7 +44,7 @@ Describe 'Console manager language selection' {
         $root=New-ConsoleDataFixture
         $output=Invoke-ConsoleFixture $root @('14','0','0')
         $output|Should -Match 'video-platforms'
-        $output|Should -Match '(?m)^\[1\] \[ON'
+        $output|Should -Match '(?m)^\[ 1\] \[ON'
         $output|Should -Not -Match 'op_Addition|Exception|not recognized|Press Enter to continue'
     }
     It 'renders the game filter page in the selected language without changing metadata' -TestCases @(@{Language='en'},@{Language='ru'}) {
@@ -95,11 +95,8 @@ Describe 'Console manager language selection' {
         $output|Should -Not -Match 'GetFullPath|Exception|not recognized'
         Test-Path (Join-Path $root 'backups/transactions')|Should -BeFalse
     }
-    It 'clears the main menu when opening a submenu and returns without an extra pause' {
-        $root=Join-Path $TestDrive 'Screen transitions'
-        New-Item -ItemType Directory -Path $root|Out-Null
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'modules') -Destination $root -Recurse
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'tools') -Destination $root -Recurse
+    It 'uses the main menu style on submenus and returns without an extra pause' {
+        $root=New-ConsoleDataFixture
         $modulePath=Join-Path $root 'modules\TrafficProfileManager.Console\TrafficProfileManager.Console.psm1'
         $text=[IO.File]::ReadAllText($modulePath)
         $tokens=$null;$errors=$null
@@ -108,11 +105,15 @@ Describe 'Console manager language selection' {
         # Replace only the terminal boundary in the test copy, keeping real navigation.
         $text=$text.Remove($clear.Body.Extent.StartOffset,$clear.Body.Extent.EndOffset-$clear.Body.Extent.StartOffset).Insert($clear.Body.Extent.StartOffset,'{ Write-Host "__SCREEN_CLEAR__" }')
         [IO.File]::WriteAllText($modulePath,$text,[Text.UTF8Encoding]::new($false))
-        $output=Invoke-ConsoleFixture $root @('9','0','17','0','18','0','0')
+        $output=Invoke-ConsoleFixture $root @('5','0','6','0','9','0','11','0','13','0','14','0','16','0','17','0','18','0','0')
         $screens=$output -split '__SCREEN_CLEAR__'
-        $background=@($screens|Where-Object {$_ -match 'Start the installed service now'})
-        $background.Count|Should -Be 1
-        $background[0]|Should -Not -Match 'Saved comparison results|Test and compare profiles'
+        $menuScreens=@($screens|Where-Object {$_ -match '(?m)^\[0\] Back'})
+        $menuScreens.Count|Should -Be 9
+        foreach ($screen in $menuScreens) {
+            $screen|Should -Match '(?m)^  TRAFFIC PROFILE MANAGER\r?\n  [^\r\n]+\r?\n  -{40,}\r?$'
+            $screen|Should -Match '(?m)^\[ 1\] '
+            $screen|Should -Not -Match '={40,}|Saved comparison results|Test and compare profiles'
+        }
         $output|Should -Not -Match 'Press Enter to continue'
         $output|Should -Not -Match 'Exception|not recognized'
     }
@@ -154,7 +155,7 @@ Describe 'Console manager language selection' {
         [IO.File]::WriteAllText((Join-Path $root 'config/config.json'),'{"activeProfile":"strategy-wa-pc-pos1"}')
         $output=Invoke-ConsoleFixture $root @('11','1','1','preview-only','Preview','0','0','0','','','0')
         $output|Should -Match 'preview-only'
-        $output|Should -Not -Match '"interception"|Exception|not recognized'
+        $output|Should -Not -Match '"interception"|Exception\s*:|\+ CategoryInfo\s*:|not recognized'
         if($Language -eq 'ru'){$output|Should -Not -Match 'Choose HTTP strategy|Base profile|Type CREATE to validate and save'}
         Test-Path -LiteralPath (Join-Path $root 'config/profiles/preview-only.json')|Should -BeFalse
     }

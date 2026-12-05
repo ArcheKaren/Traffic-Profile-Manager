@@ -26,13 +26,10 @@ function Show-Options([string[]]$Items, [switch]$RootMenu) {
         if ($RootMenu -and $sections.ContainsKey($index)) {
             Write-TpmUi ('  --- ' + (Get-TpmText $sections[$index]) + ' ---') -Tone Title
         }
-        Write-TpmUi ('[{0,2}] ' -f ($index+1)) -Tone Title -NoNewline
-        Write-TpmUi $Items[$index] -Tone Info
+        Write-TpmMenuItem ($index+1) $Items[$index]
     }
-    if ($RootMenu) {
-        Write-TpmUi ''
-        Write-TpmUi '[0] Exit' -Tone Muted
-    } else { Write-TpmUi '[0] Back' }
+    Write-TpmUi ''
+    Write-TpmMenuItem 0 $(if ($RootMenu) { 'Exit' } else { 'Back' }) -Navigation
 }
 function Invoke-ManagerTool([string]$Name, [object[]]$Parameters = @()) {
     & (Join-Path (Join-Path $appRoot 'tools') $Name) @Parameters
@@ -55,8 +52,9 @@ function Select-BackupArchive {
     $files = @(Get-ChildItem -LiteralPath (Join-Path $appRoot 'backups') -Filter '*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending)
     if (-not $files.Count) { Write-TpmUi 'No saved backups. Create a backup first, or enter the path to an existing one.' -Tone Warning }
     for ($index=0; $index -lt $files.Count; $index++) {
-        Write-TpmUi ('[{0}] {1}  ({2})' -f ($index+1),$files[$index].Name,$files[$index].LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
+        Write-TpmMenuItem ($index+1) ('{0}  ({1})' -f $files[$index].Name,$files[$index].LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
     }
+    Write-TpmMenuItem 0 'Cancel' -Navigation
     while ($true) {
         $answer = Read-TpmUi 'Backup number or archive path (Enter/0 to cancel)'
         if ([string]::IsNullOrWhiteSpace($answer) -or $answer.Trim() -eq '0') { return $null }
@@ -123,9 +121,12 @@ function Show-UpdateMenu {
 function Show-ResultsMenu {
     $reports = @(Get-TpmComparisonResults $appRoot)
     if (-not $reports.Count) { Write-TpmUi 'No saved comparison results.'; return }
-    for ($index=0; $index -lt $reports.Count; $index++) { Write-TpmUi ('[' + ($index+1) + '] ' + $reports[$index].createdAt + '  ' + $reports[$index].file) }
+    for ($index=0; $index -lt $reports.Count; $index++) {
+        Write-TpmMenuItem ($index+1) ($reports[$index].createdAt + '  ' + $reports[$index].file)
+    }
+    Write-TpmMenuItem 0 'Back' -Navigation
     $number = 0
-    if (-not [int]::TryParse((Read-MenuChoice 'Select a result number to view it'), [ref]$number) -or $number -lt 1 -or $number -gt $reports.Count) { return }
+    if (-not [int]::TryParse((Read-MenuChoice 'Select a result number to view it'), [ref]$number) -or $number -lt 1 -or $number -gt $reports.Count) { $script:SkipPause = $true; return }
     $report = $reports[$number-1]
     $report.ranking | Format-Table -AutoSize | Out-Host
     $id = Read-TpmUi 'Profile ID'
@@ -158,7 +159,7 @@ function Show-ListMenu([bool]$Exclude) {
 $items = @('Run a profile in a visible window','Install a profile as an automatic service','Remove the automatic service','Show status','Edit custom target lists','Edit custom exclusion lists','Test and compare profiles','Validate profile files','Background component controls','Edit a traffic profile','Create a custom profile','Open the profile folder','Game filters','Domain packs','Application diagnostics','Language','Backup and restore','Update and rollback','Saved comparison results','Named setups and application')
 :manager while ($true) {
     $script:CurrentTitle = 'Traffic Profile Manager'
-    Show-TpmHeader -Compact -Subtitle (Get-TpmText ('Language: ' + (Get-TpmLanguage $appRoot))) -Clear
+    Show-TpmHeader -Subtitle (Get-TpmText ('Language: ' + (Get-TpmLanguage $appRoot))) -Clear
     Show-Options $items -RootMenu
     $choice = Read-TpmUi 'Select an option'
     if ($choice -eq '0') { Clear-TpmScreen; break }
@@ -167,7 +168,7 @@ $items = @('Run a profile in a visible window','Install a profile as an automati
     $choice = [string]$number
     $script:CurrentTitle = $items[$number-1]
     $script:SkipPause = $false
-    Show-TpmHeader -Title $script:CurrentTitle -Clear
+    if ($choice -notin @('13','14','20')) { Show-TpmHeader -Title $script:CurrentTitle -Clear }
     try {
         switch ($choice) {
             '1' { Invoke-ManagerTool 'profile-manager.ps1' @('run') }
@@ -186,9 +187,7 @@ $items = @('Run a profile in a visible window','Install a profile as an automati
             '14' { Invoke-ManagerTool 'domain-pack-manager.ps1' @('manage'); $script:SkipPause = $true }
             '15' { Invoke-ManagerTool 'maintenance.ps1' @('advice'); & (Join-Path $appRoot 'tools\application-diagnostics.ps1') -Interactive }
             '16' {
-                Write-TpmUi '[1] English (default)'
-                Write-TpmUi '[2] Russian'
-                Write-TpmUi '[0] Back'
+                Show-Options @('English (default)','Russian')
                 $language = Read-MenuChoice 'Select an option'
                 if ($language -eq '1') { Set-TpmLanguage -Language en -AppRoot $appRoot }
                 elseif ($language -eq '2') { Set-TpmLanguage -Language ru -AppRoot $appRoot }

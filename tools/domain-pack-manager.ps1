@@ -136,11 +136,7 @@ function Show-Packs([switch]$IncludeWarnings) {
 
 function Show-Manager {
     while ($true) {
-        Clear-Host
-        Write-TpmUi "=========================================================="
-        Write-TpmUi "                       Domain Packs"
-        Write-TpmUi "=========================================================="
-        Write-TpmUi ""
+        Show-TpmHeader -Title 'Domain packs' -Clear
         $packs = @(Show-Packs)
         $warnings = @(Get-DomainPackWarnings)
         foreach ($warning in $warnings) {
@@ -150,8 +146,7 @@ function Show-Manager {
         for ($index = 0; $index -lt $packs.Count; $index++) {
             $marker = if ($packs[$index].Enabled) { Get-TpmText "ON" } else { Get-TpmText "OFF" }
             $kind = if ($packs[$index].UserDefined) { Get-TpmText "CUSTOM" } else { Get-TpmText "BUILT-IN" }
-            Write-TpmUi ("[{0}] [{1}] [{2}] {3}" -f @(
-                ($index + 1),
+            Write-TpmMenuItem ($index + 1) ("[{0}] [{1}] {2}" -f @(
                 $marker,
                 $kind,
                 (Get-TpmText $packs[$index].DisplayName)
@@ -160,10 +155,10 @@ function Show-Manager {
         }
         Write-TpmUi ""
         Write-TpmUi "Select a pack number to toggle it."
-        Write-TpmUi "[C] Create a custom pack"
-        Write-TpmUi "[O] Open the custom pack folder"
-        Write-TpmUi "[R] Rebuild lists\domains.txt"
-        Write-TpmUi "[0] Back"
+        Write-TpmMenuItem C 'Create a custom pack'
+        Write-TpmMenuItem O 'Open the custom pack folder'
+        Write-TpmMenuItem R 'Rebuild lists\domains.txt'
+        Write-TpmMenuItem 0 'Back' -Navigation
         Write-TpmUi ""
         $choice = (Read-TpmUi "Select an option").Trim()
         if ($choice -eq "0") { return }

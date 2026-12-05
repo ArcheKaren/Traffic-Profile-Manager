@@ -76,11 +76,11 @@ function Get-RequestedTransportState([object]$Current) {
     $mode = $TransportMode.Trim().ToLowerInvariant()
     if (-not $mode) {
         Write-TpmUi ""
-        Write-TpmUi "Select transport mode:"
-        Write-TpmUi "  0. Off"
-        Write-TpmUi "  1. TCP and UDP"
-        Write-TpmUi "  2. TCP only"
-        Write-TpmUi "  3. UDP only"
+        Write-TpmUi "Select transport mode:" -Tone Title
+        Write-TpmMenuItem 0 'Off'
+        Write-TpmMenuItem 1 'TCP and UDP'
+        Write-TpmMenuItem 2 'TCP only'
+        Write-TpmMenuItem 3 'UDP only'
         $modeChoice = (Read-TpmUi "Mode (0-3, current: $(Get-TpmText $Current.Mode))").Trim()
         $mode = switch ($modeChoice) {
             "" { $Current.Mode }
@@ -100,9 +100,10 @@ function Get-RequestedTransportState([object]$Current) {
         if ($mode -eq "off") {
             $preset = if ($Current.Preset) { $Current.Preset } else { "balanced" }
         } else {
-            $presetChoice = (
-                Read-TpmUi "Preset: 1=Balanced, 2=Extended (current: $(Get-TpmText $Current.Preset))"
-            ).Trim()
+            Write-TpmUi ""
+            Write-TpmMenuItem 1 'Balanced'
+            Write-TpmMenuItem 2 'Extended'
+            $presetChoice = (Read-TpmUi "Preset (1-2, current: $(Get-TpmText $Current.Preset))").Trim()
             $preset = switch ($presetChoice) {
                 "" { $Current.Preset }
                 "1" { "balanced" }
@@ -398,7 +399,7 @@ function Show-GameFilters([switch]$Detailed) {
         } else {
             " "
         }
-        Write-TpmUi ("[{0}] [{1}] {2}" -f ($index + 1), $marker, (Get-TpmText $filter.DisplayName))
+        Write-TpmMenuItem ($index + 1) ("[{0}] {1}" -f $marker, (Get-TpmText $filter.DisplayName))
         Write-TpmUi "        $($filter.Id)" -ForegroundColor DarkGray
         if ($Detailed -and $filter.Description) {
             Write-TpmUi "        $($filter.Description)" -ForegroundColor DarkGray
@@ -453,11 +454,7 @@ function Invoke-Validation {
 
 function Invoke-InteractiveManager {
     while ($true) {
-        Clear-Host
-        Write-TpmUi "=========================================================="
-        Write-TpmUi "                       Game Filters"
-        Write-TpmUi "=========================================================="
-        Write-TpmUi ""
+        Show-TpmHeader -Title 'Game filters' -Clear
         Write-TpmUi (
             "Enabled filters add their hosts mappings, domains, IPs and " +
             "exclusions to ordinary traffic profiles."
@@ -497,13 +494,13 @@ function Invoke-InteractiveManager {
         $filters = @(Show-GameFilters -Detailed)
         Write-TpmUi ""
         Write-TpmUi "Enter a number to enable or disable a filter."
-        Write-TpmUi "[U] Configure universal TCP/UDP transport"
-        Write-TpmUi "[C] Create a custom filter"
-        Write-TpmUi "[T] Configure transport mode"
-        Write-TpmUi "[E] Open a filter folder"
-        Write-TpmUi "[O] Open the game filter folder"
-        Write-TpmUi "[V] Validate all game filters"
-        Write-TpmUi "[0] Back"
+        Write-TpmMenuItem U 'Configure universal TCP/UDP transport'
+        Write-TpmMenuItem C 'Create a custom filter'
+        Write-TpmMenuItem T 'Configure transport mode'
+        Write-TpmMenuItem E 'Open a filter folder'
+        Write-TpmMenuItem O 'Open the game filter folder'
+        Write-TpmMenuItem V 'Validate all game filters'
+        Write-TpmMenuItem 0 'Back' -Navigation
         Write-TpmUi ""
         $choice = (Read-TpmUi "Select an option").Trim()
         if ($choice -eq "0") { return }

@@ -52,9 +52,11 @@ SHA-256 подтверждает, что ZIP совпадает с опубли�
 - [Исходный код менеджера и CLI](https://github.com/ArcheKaren/Traffic-Profile-Manager).
 - [Проверки проекта](https://github.com/ArcheKaren/Traffic-Profile-Manager/actions/workflows/validate.yml):
   анализ PowerShell, unit-тесты, smoke-проверка, завершение видимого профиля,
-  переносимость путей, жизненный цикл службы и сборка ZIP.
+  переносимость путей, жизненный цикл службы и проверка всех профилей
+  через `winws2 --dry-run` при сборке ZIP.
 - [Публикация релизов](https://github.com/ArcheKaren/Traffic-Profile-Manager/actions/workflows/release.yml):
-  проверка тега, восстановление зафиксированного runtime, проверка архива
+  проверка тега, восстановление зафиксированного runtime, проверка профилей
+  комплектным бинарником, проверка архива
   и публикация ZIP с контрольной суммой.
 - [Инструкция сборки](CONTRIBUTING.md#проверки-и-сборка).
 - [runtime/SOURCE.json](../runtime/SOURCE.json): происхождение, размеры и SHA-256

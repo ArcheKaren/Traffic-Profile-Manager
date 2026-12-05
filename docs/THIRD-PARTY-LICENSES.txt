@@ -15,11 +15,12 @@
 1. zapret / zapret2
 -------------------
 
-Проект использует winws2, Lua-библиотеки и другие runtime-компоненты проекта
-bol-van/zapret:
+Переносимая сборка использует winws2, Lua-библиотеки и другие компоненты
+официального Windows-архива zapret2. Точная версия, URL архива и SHA-256
+указаны в runtime/SOURCE.json.
 
+https://github.com/bol-van/zapret2
 https://github.com/bol-van/zapret
-https://github.com/bol-van/zapret-win-bundle
 
 zapret распространяется по лицензии MIT.
 

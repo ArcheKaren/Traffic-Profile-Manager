@@ -40,12 +40,10 @@ foreach ($target in $targets) {
 }
 
 if ($Interactive -and -not $TargetId) {
-    Write-TpmUi ""
-    Write-TpmUi "Application diagnostics" -ForegroundColor Cyan
     for ($index = 0; $index -lt $targets.Count; $index++) {
-        Write-TpmUi "[$($index + 1)] $($targets[$index].displayName)"
+        Write-TpmMenuItem ($index + 1) $targets[$index].displayName
     }
-    Write-TpmUi "[0] Cancel"
+    Write-TpmMenuItem 0 'Cancel' -Navigation
     $choice = Read-TpmUi "Select a target"
     $number = 0
     if (-not [int]::TryParse($choice, [ref]$number) -or $number -lt 0 -or $number -gt $targets.Count) {

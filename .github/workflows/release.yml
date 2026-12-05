@@ -28,17 +28,7 @@ jobs:
 
       - name: Восстановление проверенного runtime
         shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $manifest = Get-Content -Raw runtime\SOURCE.json | ConvertFrom-Json
-          $directory = Join-Path $env:RUNNER_TEMP "tpm-runtime-bootstrap"
-          New-Item -ItemType Directory -Path $directory -Force | Out-Null
-          gh release download $manifest.bootstrapRelease.tag `
-            --pattern $manifest.bootstrapRelease.asset `
-            --dir $directory
-          .\tools\restore-runtime.ps1 `
-            -ArchivePath (Join-Path $directory $manifest.bootstrapRelease.asset)
+        run: .\tools\restore-runtime.ps1
 
       - name: Сборка и полная проверка ZIP
         shell: powershell
